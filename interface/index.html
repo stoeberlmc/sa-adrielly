@@ -1,0 +1,1144 @@
+# ==========================================================
+# FOOD EXPRESS - SISTEMA DE DELIVERY DE COMIDA
+# Projeto escolar de Programação de Aplicativos
+# Linguagem: Python | Interface: Tkinter | Banco: SQLite
+# ==========================================================
+
+import sqlite3
+import tkinter as tk
+from tkinter import ttk, messagebox
+from contextlib import contextmanager
+
+
+NOME_BANCO = "foodexpress.db"
+
+
+# ----------------------------------------------------------
+# BANCO DE DADOS
+# ----------------------------------------------------------
+
+@contextmanager
+def conectar_banco():
+    """Abre o banco, confirma as alterações e fecha a conexão."""
+    conexao = sqlite3.connect(NOME_BANCO)
+    conexao.row_factory = sqlite3.Row
+    conexao.execute("PRAGMA foreign_keys = ON")
+
+    try:
+        yield conexao
+        conexao.commit()
+    except Exception:
+        conexao.rollback()
+        raise
+    finally:
+        conexao.close()
+
+
+def criar_tabelas():
+    """Cria as tabelas do sistema na primeira execução."""
+    with conectar_banco() as banco:
+        banco.execute("""
+            CREATE TABLE IF NOT EXISTS clientes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                nome TEXT NOT NULL,
+                telefone TEXT NOT NULL,
+                endereco TEXT NOT NULL
+            )
+        """)
+
+        banco.execute("""
+            CREATE TABLE IF NOT EXISTS produtos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                nome TEXT NOT NULL,
+                categoria TEXT NOT NULL,
+                preco REAL NOT NULL CHECK (preco > 0)
+            )
+        """)
+
+        banco.execute("""
+            CREATE TABLE IF NOT EXISTS pedidos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                cliente_id INTEGER NOT NULL,
+                data_pedido TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                total REAL NOT NULL,
+                status TEXT NOT NULL DEFAULT 'Recebido',
+                FOREIGN KEY (cliente_id) REFERENCES clientes(id)
+            )
+        """)
+
+        banco.execute("""
+            CREATE TABLE IF NOT EXISTS itens_pedido (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                pedido_id INTEGER NOT NULL,
+                produto_id INTEGER NOT NULL,
+                quantidade INTEGER NOT NULL,
+                preco_unitario REAL NOT NULL,
+                FOREIGN KEY (pedido_id) REFERENCES pedidos(id),
+                FOREIGN KEY (produto_id) REFERENCES produtos(id)
+            )
+        """)
+
+
+# ----------------------------------------------------------
+# APLICAÇÃO E INTERFACE
+# ----------------------------------------------------------
+
+class FoodExpressApp(tk.Tk):
+    def __init__(self):
+        super().__init__()
+
+        criar_tabelas()
+
+        self.title("FoodExpress - Delivery de Comida")
+        self.geometry("1120x750")
+        self.minsize(950, 650)
+        self.configure(bg="#f3f5f9")
+
+        self.cliente_selecionado = None
+        self.produto_selecionado = None
+        self.carrinho = []
+
+        self.cor_azul = "#183153"
+        self.cor_laranja = "#f28c28"
+        self.cor_fundo = "#f3f5f9"
+
+        self.configurar_estilos()
+        self.criar_cabecalho()
+        self.criar_abas()
+        self.atualizar_telas()
+
+    def configurar_estilos(self):
+        """Define fontes, cores e aparência das tabelas e botões."""
+        estilo = ttk.Style(self)
+        estilo.theme_use("clam")
+
+        estilo.configure(
+            "TNotebook",
+            background=self.cor_fundo,
+            borderwidth=0
+        )
+        estilo.configure(
+            "TNotebook.Tab",
+            padding=(17, 10),
+            font=("Segoe UI", 10, "bold")
+        )
+        estilo.map(
+            "TNotebook.Tab",
+            background=[("selected", "white"), ("!selected", "#e7ebf2")],
+            foreground=[("selected", self.cor_azul)]
+        )
+        estilo.configure(
+            "Treeview",
+            rowheight=30,
+            font=("Segoe UI", 10),
+            background="white",
+            fieldbackground="white"
+        )
+        estilo.configure(
+            "Treeview.Heading",
+            font=("Segoe UI", 10, "bold"),
+            background="#e5eaf1",
+            foreground=self.cor_azul
+        )
+        estilo.configure(
+            "TButton",
+            font=("Segoe UI", 9, "bold"),
+            padding=(10, 7)
+        )
+        estilo.configure(
+            "TLabel",
+            background="white",
+            foreground="#263445",
+            font=("Segoe UI", 10)
+        )
+        estilo.configure(
+            "Titulo.TLabel",
+            background="white",
+            foreground=self.cor_azul,
+            font=("Segoe UI", 19, "bold")
+        )
+        estilo.configure(
+            "Ajuda.TLabel",
+            background="white",
+            foreground="#697789",
+            font=("Segoe UI", 10)
+        )
+
+    def criar_cabecalho(self):
+        cabecalho = tk.Frame(self, bg=self.cor_azul, padx=25, pady=16)
+        cabecalho.pack(fill="x")
+
+        tk.Label(
+            cabecalho,
+            text="FoodExpress",
+            bg=self.cor_azul,
+            fg="white",
+            font=("Segoe UI", 24, "bold")
+        ).pack(side="left")
+
+        tk.Label(
+            cabecalho,
+            text="  |  Sistema de Delivery de Comida",
+            bg=self.cor_azul,
+            fg="#dce6f2",
+            font=("Segoe UI", 11)
+        ).pack(side="left", pady=(8, 0))
+
+        tk.Label(
+            cabecalho,
+            text="🍔",
+            bg=self.cor_azul,
+            fg="white",
+            font=("Segoe UI Emoji", 25)
+        ).pack(side="right")
+
+    def criar_abas(self):
+        self.abas = ttk.Notebook(self)
+        self.abas.pack(fill="both", expand=True, padx=18, pady=18)
+
+        self.aba_inicio = ttk.Frame(self.abas, padding=18)
+        self.aba_clientes = ttk.Frame(self.abas, padding=18)
+        self.aba_cardapio = ttk.Frame(self.abas, padding=18)
+        self.aba_novo_pedido = ttk.Frame(self.abas, padding=18)
+        self.aba_pedidos = ttk.Frame(self.abas, padding=18)
+
+        self.abas.add(self.aba_inicio, text="Início")
+        self.abas.add(self.aba_clientes, text="Clientes")
+        self.abas.add(self.aba_cardapio, text="Cardápio")
+        self.abas.add(self.aba_novo_pedido, text="Novo pedido")
+        self.abas.add(self.aba_pedidos, text="Pedidos")
+
+        self.montar_inicio()
+        self.montar_clientes()
+        self.montar_cardapio()
+        self.montar_novo_pedido()
+        self.montar_pedidos()
+
+    def titulo_da_pagina(self, pagina, titulo, descricao):
+        ttk.Label(pagina, text=titulo, style="Titulo.TLabel").pack(anchor="w")
+        ttk.Label(
+            pagina, text=descricao, style="Ajuda.TLabel"
+        ).pack(anchor="w", pady=(4, 16))
+
+    def criar_tabela(self, pai, colunas, larguras):
+        """Monta uma tabela com barra de rolagem."""
+        quadro = ttk.Frame(pai)
+        quadro.pack(fill="both", expand=True)
+
+        tabela = ttk.Treeview(
+            quadro,
+            columns=colunas,
+            show="headings",
+            selectmode="browse"
+        )
+
+        for coluna, largura in zip(colunas, larguras):
+            tabela.heading(coluna, text=coluna)
+            tabela.column(coluna, width=largura, anchor="w")
+
+        barra = ttk.Scrollbar(
+            quadro, orient="vertical", command=tabela.yview
+        )
+        tabela.configure(yscrollcommand=barra.set)
+
+        tabela.pack(side="left", fill="both", expand=True)
+        barra.pack(side="right", fill="y")
+        return tabela
+
+    # ------------------------------------------------------
+    # PÁGINA INICIAL
+    # ------------------------------------------------------
+
+    def montar_inicio(self):
+        self.titulo_da_pagina(
+            self.aba_inicio,
+            "Bem-vindo ao FoodExpress!",
+            "Gestão simples dos clientes, produtos e pedidos do delivery."
+        )
+
+        faixa_cartoes = tk.Frame(self.aba_inicio, bg=self.cor_fundo)
+        faixa_cartoes.pack(fill="x", pady=8)
+
+        self.numero_clientes = self.criar_cartao(
+            faixa_cartoes, "Clientes cadastrados"
+        )
+        self.numero_produtos = self.criar_cartao(
+            faixa_cartoes, "Produtos no cardápio"
+        )
+        self.numero_pedidos = self.criar_cartao(
+            faixa_cartoes, "Pedidos realizados"
+        )
+
+        tk.Label(
+            self.aba_inicio,
+            text="Acesso rápido",
+            bg="white",
+            fg=self.cor_azul,
+            font=("Segoe UI", 14, "bold")
+        ).pack(anchor="w", pady=(30, 12))
+
+        botoes = tk.Frame(self.aba_inicio, bg="white")
+        botoes.pack(anchor="w")
+
+        ttk.Button(
+            botoes,
+            text="Cadastrar cliente",
+            command=lambda: self.abas.select(self.aba_clientes)
+        ).grid(row=0, column=0, padx=(0, 10), pady=5)
+
+        ttk.Button(
+            botoes,
+            text="Ver cardápio",
+            command=lambda: self.abas.select(self.aba_cardapio)
+        ).grid(row=0, column=1, padx=10, pady=5)
+
+        ttk.Button(
+            botoes,
+            text="Fazer um pedido",
+            command=lambda: self.abas.select(self.aba_novo_pedido)
+        ).grid(row=0, column=2, padx=10, pady=5)
+
+        tk.Label(
+            self.aba_inicio,
+            text="Para começar, cadastre alguns clientes e produtos. "
+                 "Depois, já será possível criar o primeiro pedido.",
+            bg="white",
+            fg="#697789",
+            font=("Segoe UI", 10),
+            wraplength=850,
+            justify="left"
+        ).pack(anchor="w", pady=(32, 0))
+
+    def criar_cartao(self, pai, legenda):
+        cartao = tk.Frame(
+            pai,
+            bg="white",
+            padx=20,
+            pady=18,
+            highlightbackground="#dce2eb",
+            highlightthickness=1
+        )
+        cartao.pack(side="left", fill="both", expand=True, padx=(0, 12))
+
+        tk.Label(
+            cartao,
+            text=legenda,
+            bg="white",
+            fg="#697789",
+            font=("Segoe UI", 10)
+        ).pack(anchor="w")
+
+        numero = tk.Label(
+            cartao,
+            text="0",
+            bg="white",
+            fg=self.cor_azul,
+            font=("Segoe UI", 27, "bold")
+        )
+        numero.pack(anchor="w", pady=(8, 0))
+        return numero
+
+    # ------------------------------------------------------
+    # CLIENTES
+    # ------------------------------------------------------
+
+    def montar_clientes(self):
+        self.titulo_da_pagina(
+            self.aba_clientes,
+            "Clientes",
+            "Cadastre e mantenha os dados de entrega dos clientes."
+        )
+
+        formulario = ttk.LabelFrame(
+            self.aba_clientes, text="Dados do cliente", padding=12
+        )
+        formulario.pack(fill="x", pady=(0, 14))
+
+        self.nome_cliente = tk.StringVar()
+        self.telefone_cliente = tk.StringVar()
+        self.endereco_cliente = tk.StringVar()
+
+        campos = [
+            ("Nome completo", self.nome_cliente, 28),
+            ("Telefone", self.telefone_cliente, 20),
+            ("Endereço", self.endereco_cliente, 35)
+        ]
+
+        for coluna, (rotulo, variavel, largura) in enumerate(campos):
+            ttk.Label(formulario, text=rotulo).grid(
+                row=0, column=coluna, sticky="w", padx=5, pady=4
+            )
+            ttk.Entry(
+                formulario, textvariable=variavel, width=largura
+            ).grid(row=1, column=coluna, padx=5, pady=4, sticky="ew")
+
+        botoes = ttk.Frame(formulario)
+        botoes.grid(
+            row=2, column=0, columnspan=3, sticky="w", padx=5, pady=8
+        )
+
+        ttk.Button(
+            botoes, text="Salvar cliente", command=self.salvar_cliente
+        ).pack(side="left", padx=(0, 8))
+        ttk.Button(
+            botoes, text="Limpar", command=self.limpar_cliente
+        ).pack(side="left", padx=8)
+        ttk.Button(
+            botoes, text="Excluir selecionado", command=self.excluir_cliente
+        ).pack(side="left", padx=8)
+
+        ttk.Label(
+            self.aba_clientes,
+            text="Dica: clique numa linha da tabela para carregar os dados e editar.",
+            style="Ajuda.TLabel"
+        ).pack(anchor="w", pady=(0, 8))
+
+        self.tabela_clientes = self.criar_tabela(
+            self.aba_clientes,
+            ("ID", "Nome", "Telefone", "Endereço"),
+            (60, 230, 160, 430)
+        )
+        self.tabela_clientes.bind(
+            "<<TreeviewSelect>>", self.selecionar_cliente
+        )
+
+    def salvar_cliente(self):
+        nome = self.nome_cliente.get().strip()
+        telefone = self.telefone_cliente.get().strip()
+        endereco = self.endereco_cliente.get().strip()
+
+        if not nome or not telefone or not endereco:
+            messagebox.showwarning(
+                "Atenção", "Preencha todos os campos do cliente."
+            )
+            return
+
+        try:
+            with conectar_banco() as banco:
+                if self.cliente_selecionado is None:
+                    banco.execute("""
+                        INSERT INTO clientes (nome, telefone, endereco)
+                        VALUES (?, ?, ?)
+                    """, (nome, telefone, endereco))
+                    mensagem = "Cliente cadastrado com sucesso!"
+                else:
+                    banco.execute("""
+                        UPDATE clientes
+                        SET nome = ?, telefone = ?, endereco = ?
+                        WHERE id = ?
+                    """, (
+                        nome, telefone, endereco,
+                        self.cliente_selecionado
+                    ))
+                    mensagem = "Cadastro do cliente atualizado!"
+        except sqlite3.Error as erro:
+            messagebox.showerror("Erro no banco de dados", str(erro))
+            return
+
+        self.limpar_cliente()
+        self.atualizar_telas()
+        messagebox.showinfo("FoodExpress", mensagem)
+
+    def selecionar_cliente(self, evento=None):
+        selecao = self.tabela_clientes.selection()
+        if not selecao:
+            return
+
+        dados = self.tabela_clientes.item(selecao[0], "values")
+        self.cliente_selecionado = int(dados[0])
+        self.nome_cliente.set(dados[1])
+        self.telefone_cliente.set(dados[2])
+        self.endereco_cliente.set(dados[3])
+
+    def limpar_cliente(self):
+        self.cliente_selecionado = None
+        self.nome_cliente.set("")
+        self.telefone_cliente.set("")
+        self.endereco_cliente.set("")
+        self.tabela_clientes.selection_remove(
+            self.tabela_clientes.selection()
+        )
+
+    def excluir_cliente(self):
+        if self.cliente_selecionado is None:
+            messagebox.showwarning(
+                "Atenção", "Selecione um cliente na tabela primeiro."
+            )
+            return
+
+        confirmar = messagebox.askyesno(
+            "Confirmar exclusão",
+            "Tem certeza de que deseja excluir este cliente?"
+        )
+        if not confirmar:
+            return
+
+        try:
+            with conectar_banco() as banco:
+                banco.execute(
+                    "DELETE FROM clientes WHERE id = ?",
+                    (self.cliente_selecionado,)
+                )
+        except sqlite3.IntegrityError:
+            messagebox.showerror(
+                "Cliente com pedidos",
+                "Este cliente já tem pedidos registrados. "
+                "Não é possível excluí-lo para preservar o histórico."
+            )
+            return
+        except sqlite3.Error as erro:
+            messagebox.showerror("Erro", str(erro))
+            return
+
+        self.limpar_cliente()
+        self.atualizar_telas()
+        messagebox.showinfo("FoodExpress", "Cliente excluído.")
+
+    def atualizar_tabela_clientes(self):
+        for linha in self.tabela_clientes.get_children():
+            self.tabela_clientes.delete(linha)
+
+        with conectar_banco() as banco:
+            clientes = banco.execute("""
+                SELECT id, nome, telefone, endereco
+                FROM clientes
+                ORDER BY nome
+            """).fetchall()
+
+        for cliente in clientes:
+            self.tabela_clientes.insert(
+                "", "end",
+                values=(
+                    cliente["id"],
+                    cliente["nome"],
+                    cliente["telefone"],
+                    cliente["endereco"]
+                )
+            )
+
+    # ------------------------------------------------------
+    # CARDÁPIO E PRODUTOS
+    # ------------------------------------------------------
+
+    def montar_cardapio(self):
+        self.titulo_da_pagina(
+            self.aba_cardapio,
+            "Cardápio",
+            "Adicione os pratos, lanches, bebidas e sobremesas vendidos."
+        )
+
+        formulario = ttk.LabelFrame(
+            self.aba_cardapio, text="Dados do produto", padding=12
+        )
+        formulario.pack(fill="x", pady=(0, 14))
+
+        self.nome_produto = tk.StringVar()
+        self.categoria_produto = tk.StringVar()
+        self.preco_produto = tk.StringVar()
+
+        campos = [
+            ("Nome do produto", self.nome_produto, 28),
+            ("Categoria", self.categoria_produto, 21),
+            ("Preço (R$)", self.preco_produto, 14)
+        ]
+
+        for coluna, (rotulo, variavel, largura) in enumerate(campos):
+            ttk.Label(formulario, text=rotulo).grid(
+                row=0, column=coluna, sticky="w", padx=5, pady=4
+            )
+            ttk.Entry(
+                formulario, textvariable=variavel, width=largura
+            ).grid(row=1, column=coluna, padx=5, pady=4, sticky="ew")
+
+        botoes = ttk.Frame(formulario)
+        botoes.grid(
+            row=2, column=0, columnspan=3, sticky="w", padx=5, pady=8
+        )
+
+        ttk.Button(
+            botoes, text="Salvar produto", command=self.salvar_produto
+        ).pack(side="left", padx=(0, 8))
+        ttk.Button(
+            botoes, text="Limpar", command=self.limpar_produto
+        ).pack(side="left", padx=8)
+        ttk.Button(
+            botoes, text="Excluir selecionado", command=self.excluir_produto
+        ).pack(side="left", padx=8)
+
+        ttk.Label(
+            self.aba_cardapio,
+            text="Clique num produto para carregar os dados e fazer alterações.",
+            style="Ajuda.TLabel"
+        ).pack(anchor="w", pady=(0, 8))
+
+        self.tabela_produtos = self.criar_tabela(
+            self.aba_cardapio,
+            ("ID", "Produto", "Categoria", "Preço"),
+            (60, 300, 220, 140)
+        )
+        self.tabela_produtos.bind(
+            "<<TreeviewSelect>>", self.selecionar_produto
+        )
+
+    def salvar_produto(self):
+        nome = self.nome_produto.get().strip()
+        categoria = self.categoria_produto.get().strip()
+        texto_preco = self.preco_produto.get().strip()
+        texto_preco = texto_preco.replace(",", ".")
+
+        if not nome or not categoria or not texto_preco:
+            messagebox.showwarning(
+                "Atenção", "Preencha o nome, a categoria e o preço."
+            )
+            return
+
+        try:
+            preco = float(texto_preco)
+            if preco <= 0:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror(
+                "Preço inválido",
+                "Digite um valor numérico maior que zero."
+            )
+            return
+
+        try:
+            with conectar_banco() as banco:
+                if self.produto_selecionado is None:
+                    banco.execute("""
+                        INSERT INTO produtos (nome, categoria, preco)
+                        VALUES (?, ?, ?)
+                    """, (nome, categoria, preco))
+                    mensagem = "Produto adicionado ao cardápio!"
+                else:
+                    banco.execute("""
+                        UPDATE produtos
+                        SET nome = ?, categoria = ?, preco = ?
+                        WHERE id = ?
+                    """, (
+                        nome, categoria, preco,
+                        self.produto_selecionado
+                    ))
+                    mensagem = "Produto atualizado com sucesso!"
+        except sqlite3.Error as erro:
+            messagebox.showerror("Erro no banco de dados", str(erro))
+            return
+
+        self.limpar_produto()
+        self.atualizar_telas()
+        messagebox.showinfo("FoodExpress", mensagem)
+
+    def selecionar_produto(self, evento=None):
+        selecao = self.tabela_produtos.selection()
+        if not selecao:
+            return
+
+        dados = self.tabela_produtos.item(selecao[0], "values")
+        self.produto_selecionado = int(dados[0])
+        self.nome_produto.set(dados[1])
+        self.categoria_produto.set(dados[2])
+        self.preco_produto.set(
+            dados[3].replace("R$", "").replace(",", ".").strip()
+        )
+
+    def limpar_produto(self):
+        self.produto_selecionado = None
+        self.nome_produto.set("")
+        self.categoria_produto.set("")
+        self.preco_produto.set("")
+        self.tabela_produtos.selection_remove(
+            self.tabela_produtos.selection()
+        )
+
+    def excluir_produto(self):
+        if self.produto_selecionado is None:
+            messagebox.showwarning(
+                "Atenção", "Selecione um produto na tabela primeiro."
+            )
+            return
+
+        confirmar = messagebox.askyesno(
+            "Confirmar exclusão",
+            "Tem certeza de que deseja excluir este produto?"
+        )
+        if not confirmar:
+            return
+
+        try:
+            with conectar_banco() as banco:
+                banco.execute(
+                    "DELETE FROM produtos WHERE id = ?",
+                    (self.produto_selecionado,)
+                )
+        except sqlite3.IntegrityError:
+            messagebox.showerror(
+                "Produto utilizado",
+                "Este produto faz parte de um pedido registrado. "
+                "Não é possível excluí-lo para preservar o histórico."
+            )
+            return
+        except sqlite3.Error as erro:
+            messagebox.showerror("Erro", str(erro))
+            return
+
+        self.limpar_produto()
+        self.atualizar_telas()
+        messagebox.showinfo("FoodExpress", "Produto excluído.")
+
+    def atualizar_tabela_produtos(self):
+        for linha in self.tabela_produtos.get_children():
+            self.tabela_produtos.delete(linha)
+
+        with conectar_banco() as banco:
+            produtos = banco.execute("""
+                SELECT id, nome, categoria, preco
+                FROM produtos
+                ORDER BY nome
+            """).fetchall()
+
+        for produto in produtos:
+            preco_formatado = f"R$ {produto['preco']:.2f}".replace(".", ",")
+            self.tabela_produtos.insert(
+                "", "end",
+                values=(
+                    produto["id"],
+                    produto["nome"],
+                    produto["categoria"],
+                    preco_formatado
+                )
+            )
+
+    # ------------------------------------------------------
+    # NOVO PEDIDO E CARRINHO
+    # ------------------------------------------------------
+
+    def montar_novo_pedido(self):
+        self.titulo_da_pagina(
+            self.aba_novo_pedido,
+            "Novo pedido",
+            "Escolha o cliente, adicione os produtos e confirme a compra."
+        )
+
+        quadro_cliente = ttk.LabelFrame(
+            self.aba_novo_pedido, text="Cliente", padding=12
+        )
+        quadro_cliente.pack(fill="x", pady=(0, 12))
+
+        ttk.Label(
+            quadro_cliente, text="Quem está fazendo o pedido?"
+        ).pack(side="left", padx=(0, 12))
+
+        self.cliente_do_pedido = tk.StringVar()
+        self.combo_clientes = ttk.Combobox(
+            quadro_cliente,
+            textvariable=self.cliente_do_pedido,
+            state="readonly",
+            width=55
+        )
+        self.combo_clientes.pack(side="left", fill="x", expand=True)
+
+        quadro_produto = ttk.LabelFrame(
+            self.aba_novo_pedido, text="Adicionar produto", padding=12
+        )
+        quadro_produto.pack(fill="x", pady=(0, 12))
+
+        ttk.Label(quadro_produto, text="Produto").grid(
+            row=0, column=0, sticky="w", padx=5
+        )
+        self.produto_do_pedido = tk.StringVar()
+        self.combo_produtos = ttk.Combobox(
+            quadro_produto,
+            textvariable=self.produto_do_pedido,
+            state="readonly",
+            width=48
+        )
+        self.combo_produtos.grid(
+            row=1, column=0, sticky="ew", padx=5, pady=5
+        )
+
+        ttk.Label(quadro_produto, text="Quantidade").grid(
+            row=0, column=1, sticky="w", padx=5
+        )
+        self.quantidade = tk.StringVar(value="1")
+        ttk.Spinbox(
+            quadro_produto,
+            from_=1,
+            to=99,
+            textvariable=self.quantidade,
+            width=8
+        ).grid(row=1, column=1, sticky="w", padx=5, pady=5)
+
+        ttk.Button(
+            quadro_produto,
+            text="Adicionar ao carrinho",
+            command=self.adicionar_ao_carrinho
+        ).grid(row=1, column=2, padx=10, pady=5)
+
+        quadro_produto.columnconfigure(0, weight=1)
+
+        quadro_carrinho = ttk.LabelFrame(
+            self.aba_novo_pedido, text="Itens do pedido", padding=10
+        )
+        quadro_carrinho.pack(fill="both", expand=True)
+
+        self.tabela_carrinho = self.criar_tabela(
+            quadro_carrinho,
+            ("ID", "Produto", "Quantidade", "Preço unitário", "Subtotal"),
+            (55, 270, 110, 145, 145)
+        )
+
+        rodape = ttk.Frame(self.aba_novo_pedido)
+        rodape.pack(fill="x", pady=12)
+
+        ttk.Button(
+            rodape,
+            text="Remover item selecionado",
+            command=self.remover_item_carrinho
+        ).pack(side="left")
+
+        self.texto_total = ttk.Label(
+            rodape,
+            text="Total: R$ 0,00",
+            font=("Segoe UI", 15, "bold"),
+            foreground=self.cor_azul
+        )
+        self.texto_total.pack(side="right", padx=12)
+
+        ttk.Button(
+            rodape,
+            text="Confirmar pedido",
+            command=self.confirmar_pedido
+        ).pack(side="right")
+
+    def atualizar_opcoes_do_pedido(self):
+        with conectar_banco() as banco:
+            clientes = banco.execute(
+                "SELECT id, nome FROM clientes ORDER BY nome"
+            ).fetchall()
+            produtos = banco.execute(
+                "SELECT id, nome, preco FROM produtos ORDER BY nome"
+            ).fetchall()
+
+        self.mapa_clientes = {
+            f"{cliente['id']} - {cliente['nome']}": cliente["id"]
+            for cliente in clientes
+        }
+        self.mapa_produtos = {
+            f"{produto['id']} - {produto['nome']} "
+            f"(R$ {produto['preco']:.2f})": {
+                "id": produto["id"],
+                "nome": produto["nome"],
+                "preco": produto["preco"]
+            }
+            for produto in produtos
+        }
+
+        self.combo_clientes["values"] = list(self.mapa_clientes.keys())
+        self.combo_produtos["values"] = list(self.mapa_produtos.keys())
+
+        if self.cliente_do_pedido.get() not in self.mapa_clientes:
+            self.cliente_do_pedido.set("")
+        if self.produto_do_pedido.get() not in self.mapa_produtos:
+            self.produto_do_pedido.set("")
+
+    def adicionar_ao_carrinho(self):
+        escolha = self.produto_do_pedido.get()
+
+        if escolha not in self.mapa_produtos:
+            messagebox.showwarning(
+                "Escolha um produto", "Selecione um produto do cardápio."
+            )
+            return
+
+        try:
+            quantidade = int(self.quantidade.get())
+            if quantidade <= 0:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror(
+                "Quantidade inválida",
+                "A quantidade precisa ser um número inteiro maior que zero."
+            )
+            return
+
+        produto = self.mapa_produtos[escolha]
+
+        # Se o produto já estiver no carrinho, apenas somamos a quantidade.
+        item_encontrado = None
+        for item in self.carrinho:
+            if item["id"] == produto["id"]:
+                item_encontrado = item
+                break
+
+        if item_encontrado:
+            item_encontrado["quantidade"] += quantidade
+        else:
+            self.carrinho.append({
+                "id": produto["id"],
+                "nome": produto["nome"],
+                "preco": produto["preco"],
+                "quantidade": quantidade
+            })
+
+        self.atualizar_carrinho()
+        self.quantidade.set("1")
+
+    def atualizar_carrinho(self):
+        for linha in self.tabela_carrinho.get_children():
+            self.tabela_carrinho.delete(linha)
+
+        total = 0
+
+        for item in self.carrinho:
+            subtotal = item["preco"] * item["quantidade"]
+            total += subtotal
+
+            self.tabela_carrinho.insert(
+                "", "end",
+                values=(
+                    item["id"],
+                    item["nome"],
+                    item["quantidade"],
+                    self.formatar_dinheiro(item["preco"]),
+                    self.formatar_dinheiro(subtotal)
+                )
+            )
+
+        self.texto_total.config(
+            text=f"Total: {self.formatar_dinheiro(total)}"
+        )
+
+    def remover_item_carrinho(self):
+        selecao = self.tabela_carrinho.selection()
+
+        if not selecao:
+            messagebox.showwarning(
+                "Atenção", "Selecione um item do carrinho para remover."
+            )
+            return
+
+        dados = self.tabela_carrinho.item(selecao[0], "values")
+        id_produto = int(dados[0])
+
+        self.carrinho = [
+            item for item in self.carrinho
+            if item["id"] != id_produto
+        ]
+        self.atualizar_carrinho()
+
+    def confirmar_pedido(self):
+        cliente_escolhido = self.cliente_do_pedido.get()
+
+        if cliente_escolhido not in self.mapa_clientes:
+            messagebox.showwarning(
+                "Escolha um cliente", "Selecione o cliente do pedido."
+            )
+            return
+
+        if not self.carrinho:
+            messagebox.showwarning(
+                "Carrinho vazio", "Adicione pelo menos um produto."
+            )
+            return
+
+        id_cliente = self.mapa_clientes[cliente_escolhido]
+        total = sum(
+            item["preco"] * item["quantidade"]
+            for item in self.carrinho
+        )
+
+        confirmar = messagebox.askyesno(
+            "Confirmar pedido",
+            f"Valor total: {self.formatar_dinheiro(total)}\n\n"
+            "Deseja guardar este pedido?"
+        )
+        if not confirmar:
+            return
+
+        try:
+            with conectar_banco() as banco:
+                cursor = banco.cursor()
+
+                cursor.execute("""
+                    INSERT INTO pedidos (cliente_id, total)
+                    VALUES (?, ?)
+                """, (id_cliente, total))
+
+                id_pedido = cursor.lastrowid
+
+                for item in self.carrinho:
+                    cursor.execute("""
+                        INSERT INTO itens_pedido
+                        (pedido_id, produto_id, quantidade, preco_unitario)
+                        VALUES (?, ?, ?, ?)
+                    """, (
+                        id_pedido,
+                        item["id"],
+                        item["quantidade"],
+                        item["preco"]
+                    ))
+        except sqlite3.Error as erro:
+            messagebox.showerror(
+                "Não foi possível guardar o pedido", str(erro)
+            )
+            return
+
+        self.carrinho.clear()
+        self.atualizar_carrinho()
+        self.atualizar_telas()
+
+        messagebox.showinfo(
+            "Pedido registrado",
+            f"Pedido número {id_pedido} criado com sucesso!"
+        )
+        self.abas.select(self.aba_pedidos)
+
+    # ------------------------------------------------------
+    # CONSULTA E STATUS DOS PEDIDOS
+    # ------------------------------------------------------
+
+    def montar_pedidos(self):
+        self.titulo_da_pagina(
+            self.aba_pedidos,
+            "Pedidos realizados",
+            "Consulte as compras e atualize a situação de cada entrega."
+        )
+
+        self.tabela_pedidos = self.criar_tabela(
+            self.aba_pedidos,
+            ("Pedido", "Cliente", "Data", "Total", "Status"),
+            (80, 250, 220, 140, 170)
+        )
+
+        acoes = ttk.Frame(self.aba_pedidos)
+        acoes.pack(fill="x", pady=14)
+
+        ttk.Label(acoes, text="Novo status").pack(side="left", padx=(0, 8))
+
+        self.novo_status = tk.StringVar(value="Em preparo")
+        ttk.Combobox(
+            acoes,
+            textvariable=self.novo_status,
+            state="readonly",
+            values=(
+                "Recebido",
+                "Em preparo",
+                "Saiu para entrega",
+                "Entregue",
+                "Cancelado"
+            ),
+            width=22
+        ).pack(side="left")
+
+        ttk.Button(
+            acoes,
+            text="Atualizar status",
+            command=self.atualizar_status
+        ).pack(side="left", padx=10)
+
+        ttk.Button(
+            acoes,
+            text="Atualizar lista",
+            command=self.atualizar_tabela_pedidos
+        ).pack(side="left", padx=5)
+
+    def atualizar_tabela_pedidos(self):
+        for linha in self.tabela_pedidos.get_children():
+            self.tabela_pedidos.delete(linha)
+
+        with conectar_banco() as banco:
+            pedidos = banco.execute("""
+                SELECT
+                    pedidos.id,
+                    clientes.nome AS cliente,
+                    pedidos.data_pedido,
+                    pedidos.total,
+                    pedidos.status
+                FROM pedidos
+                INNER JOIN clientes
+                    ON clientes.id = pedidos.cliente_id
+                ORDER BY pedidos.id DESC
+            """).fetchall()
+
+        for pedido in pedidos:
+            self.tabela_pedidos.insert(
+                "", "end",
+                values=(
+                    pedido["id"],
+                    pedido["cliente"],
+                    pedido["data_pedido"],
+                    self.formatar_dinheiro(pedido["total"]),
+                    pedido["status"]
+                )
+            )
+
+    def atualizar_status(self):
+        selecao = self.tabela_pedidos.selection()
+
+        if not selecao:
+            messagebox.showwarning(
+                "Atenção", "Selecione um pedido na tabela primeiro."
+            )
+            return
+
+        dados = self.tabela_pedidos.item(selecao[0], "values")
+        id_pedido = int(dados[0])
+        status = self.novo_status.get()
+
+        try:
+            with conectar_banco() as banco:
+                banco.execute(
+                    "UPDATE pedidos SET status = ? WHERE id = ?",
+                    (status, id_pedido)
+                )
+        except sqlite3.Error as erro:
+            messagebox.showerror("Erro", str(erro))
+            return
+
+        self.atualizar_tabela_pedidos()
+        messagebox.showinfo("FoodExpress", "Status do pedido atualizado!")
+
+    # ------------------------------------------------------
+    # ATUALIZAÇÃO DOS DADOS NAS TELAS
+    # ------------------------------------------------------
+
+    @staticmethod
+    def formatar_dinheiro(valor):
+        """Mostra os valores no formato usado em reais."""
+        return f"R$ {valor:.2f}".replace(".", ",")
+
+    def atualizar_resumo(self):
+        with conectar_banco() as banco:
+            quantidade_clientes = banco.execute(
+                "SELECT COUNT(*) FROM clientes"
+            ).fetchone()[0]
+
+            quantidade_produtos = banco.execute(
+                "SELECT COUNT(*) FROM produtos"
+            ).fetchone()[0]
+
+            quantidade_pedidos = banco.execute(
+                "SELECT COUNT(*) FROM pedidos"
+            ).fetchone()[0]
+
+        self.numero_clientes.config(text=str(quantidade_clientes))
+        self.numero_produtos.config(text=str(quantidade_produtos))
+        self.numero_pedidos.config(text=str(quantidade_pedidos))
+
+    def atualizar_telas(self):
+        """Atualiza tabelas, listas de seleção e os números do início."""
+        self.atualizar_tabela_clientes()
+        self.atualizar_tabela_produtos()
+        self.atualizar_opcoes_do_pedido()
+        self.atualizar_tabela_pedidos()
+        self.atualizar_resumo()
+
+
+# ----------------------------------------------------------
+# INÍCIO DO PROGRAMA
+# ----------------------------------------------------------
+
+if __name__ == "__main__":
+    aplicativo = FoodExpressApp()
+    aplicativo.mainloop()
