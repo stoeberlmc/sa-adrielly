@@ -1,99 +1,79 @@
-
-# Devolutiva formativa — Atividade 02 da SA
+# Devolutiva formativa — B4 da SA
 
 **Estudante:** Adrielly Vitória Bernardo Stoeberl  
 **Turma:** Rio Negrinho — Manhã  
 **Unidade Curricular:** Programação de Aplicativos  
 **Projeto:** FoodExpress — Sistema de Delivery  
-**Atividade:** Interface funcional  
-**Arquivos analisados:** `codigo/app.py` e `interface/index.html`
+**Atividade:** Implementação de banco de dados e operações CRUD  
+**Referência da revisão:** 02/12/2026  
+**Arquivos analisados:** `codigo/app.py`, `interface/index.html` e `banco_de_dados/`
 
 ## O que você já conseguiu desenvolver
 
-Adrielly, seu projeto apresenta uma interface gráfica desenvolvida com **Python e Tkinter**, integrada a operações de cadastro, consulta e gerenciamento de pedidos.
+Adrielly, o FoodExpress já apresentava operações de banco de dados antes desta etapa. Na revisão do código de terminal, encontrei quatro tabelas relacionadas em SQLite e um fluxo que permite cadastrar clientes, administrar o cardápio e registrar pedidos.
+
+Os arquivos SQL vazios não significam que você deixou de realizar a atividade, pois os comandos estão implementados diretamente no Python.
 
 Pontos positivos identificados:
 
-- Utilizou a classe `FoodExpressApp`, herdando de `tk.Tk`, para organizar a aplicação gráfica.
-- Criou métodos específicos para montar as telas de clientes, produtos, cardápio e pedidos.
-- Aplicou componentes do Tkinter, incluindo abas, botões, campos de entrada e tabelas.
-- Implementou ações para cadastrar, consultar, editar e excluir informações.
-- Organizou funcionalidades do carrinho e do gerenciamento de pedidos.
-- Utilizou SQLite e comandos SQL parametrizados.
-- Incluiu validações, mensagens de confirmação e tratamento de erros em diferentes operações.
-- Aplicou comentários e docstrings para identificar responsabilidades.
+- As tabelas `clientes`, `produtos`, `pedidos` e `itens_pedido` separam corretamente as informações do negócio.
+- O cadastro de produtos utiliza `INSERT`, a listagem utiliza `SELECT`, e existem comandos `UPDATE` e `DELETE` por identificador.
+- O pedido recupera os preços do banco e registra os itens associados ao pedido.
+- Os parâmetros `?` evitam concatenar diretamente os valores informados pelo usuário ao SQL.
 
-A utilização de Tkinter é adequada à atividade. **Não é obrigatório desenvolver uma interface HTML para atender aos objetivos desta etapa.**
+## Comparação com a devolutiva anterior
 
-## Comparação com a atividade anterior
+### 1. Persistência dos registros — ATENDIDO
 
-O código original em `codigo/app.py` apresenta um sistema executado pelo terminal.
+O SQLite já está presente no código publicado em 19/11. O CRUD de produtos demonstra as quatro operações solicitadas.
 
-Na nova etapa, você ampliou essa solução para uma interface gráfica, preservando funcionalidades de clientes, produtos e pedidos.
+### 2. Separação entre interface e lógica — A DEMONSTRAR
 
-Essa evolução demonstra a capacidade de transformar regras de negócio em ações acessíveis ao usuário.
+Na devolutiva anterior, a interface Tkinter e o terminal possuíam operações semelhantes.
+
+Mostre que ambas utilizam a mesma base e as mesmas funções, em vez de manter duas implementações independentes.
 
 ## O que precisa ser corrigido
 
-### 1. Corrigir a extensão do arquivo da interface
+### 3. Preservar os pedidos quando um produto for excluído
 
-O arquivo `interface/index.html` contém código Python com Tkinter, e não código HTML.
+O cardápio permite excluir produtos. Um produto que já foi vendido não deve comprometer o histórico do pedido.
 
-Isso não invalida a escolha da tecnologia, mas impede que o arquivo seja reconhecido corretamente como um programa Python.
+**Como melhorar:** testar a relação entre produto e item de pedido. Utilize a inativação do produto ou uma restrição de exclusão, conforme o modelo escolhido.
 
-**Como melhorar:** renomear o arquivo para `interface.py` ou `app_gui.py`, preservando o conteúdo Python. Atualizar as instruções de execução.
+### 4. Organizar a criação das tabelas
 
-### 2. Melhorar a separação entre interface e banco de dados
+Os scripts `estrutura.sql` e `crud.sql` permanecem vazios, embora o Python contenha os comandos.
 
-A classe principal concentra a montagem das telas, a validação de informações e várias operações SQL.
+**Como melhorar:** manter a criação automática no Python, mas documentar o esquema e disponibilizar exemplos de SQL nos arquivos previstos, sem duplicar regras.
 
-**Como melhorar:** criar funções ou módulos de acesso aos dados, deixando os métodos da interface responsáveis principalmente por receber entradas, chamar operações e apresentar resultados.
+### 5. Reaproveitar as funções na interface gráfica
 
-### 3. Evitar a duplicação das regras do sistema
+A avaliação anterior identificou código Tkinter em um arquivo com extensão HTML.
 
-O projeto possui uma aplicação de terminal e uma aplicação gráfica com funcionalidades semelhantes.
-
-**Como melhorar:** centralizar as operações de clientes, produtos e pedidos em funções compartilhadas. Dessa forma, uma correção poderá beneficiar as duas interfaces.
-
-## Oportunidades de melhoria
-
-### 4. Ampliar a validação dos formulários
-
-As verificações existentes são positivas.
-
-**Como melhorar:** testar também nomes vazios, preços inválidos, quantidades negativas, produtos inexistentes e tentativas de excluir registros relacionados a pedidos.
-
-### 5. Documentar a execução da interface
-
-**Como melhorar:** explicar no README qual arquivo inicia o Tkinter, como o SQLite é criado e quais funcionalidades já podem ser utilizadas.
-
-### 6. Melhorar a organização de um arquivo extenso
-
-A implementação da interface possui muitas linhas.
-
-**Como melhorar:** separar gradualmente os componentes de clientes, cardápio e pedidos em classes ou módulos menores, mantendo nomes claros.
+**Como melhorar:** renomear o arquivo, caso ainda necessário, e fazer os botões chamarem as funções de acesso aos dados. Não é necessário abandonar o Tkinter.
 
 ## Testes recomendados
 
-1. Abrir a interface após corrigir a extensão do arquivo.
-2. Cadastrar um cliente e conferir sua apresentação na tabela.
-3. Cadastrar, editar e excluir produtos.
-4. Informar preço inválido e confirmar a mensagem apresentada.
-5. Adicionar produtos ao carrinho e conferir o total.
-6. Confirmar um pedido e consultar seu registro.
-7. Alterar a situação de um pedido.
-8. Reiniciar o programa e verificar a persistência dos dados.
+| Teste | Resultado esperado |
+|---|---|
+| Cadastrar um produto e alterar seu preço | A listagem apresenta o preço atualizado |
+| Registrar um pedido e reiniciar o programa | O pedido e seus itens permanecem disponíveis |
+| Excluir um produto já vendido | O histórico é preservado ou a exclusão é impedida |
+| Abrir o terminal e a interface gráfica | Ambos apresentam os mesmos registros, caso sejam mantidos |
 
 ## Prioridades para a próxima versão
 
-1. **Renomear corretamente o arquivo Python da interface.**
-2. **Documentar o procedimento de execução.**
-3. **Separar interface, regras de negócio e operações SQL.**
-4. **Reutilizar as funções existentes nas duas versões do sistema.**
-5. **Testar todas as operações disponíveis na janela.**
+- [ ] Demonstrar o CRUD de produtos.
+- [ ] Conferir a integridade dos pedidos.
+- [ ] Documentar o banco de dados.
+- [ ] Unificar as regras utilizadas pelas interfaces.
+- [ ] Atualizar as instruções de execução no README.
 
 ## Mensagem final
 
-Adrielly, você apresentou uma evolução importante ao transformar um sistema de terminal em uma aplicação gráfica com diferentes operações.
+Adrielly, seu próximo desafio é deixar as duas formas de utilização do FoodExpress coerentes.
 
-Continue priorizando a organização dos módulos e os testes das funcionalidades. Seu próximo desafio é tornar a aplicação mais fácil de executar, compreender e manter.
+O banco já representa bem as necessidades do negócio. Concentre-se em preservar os dados e demonstrar que a interface e o Python trabalham juntos.
+
+Procure compreender principalmente como os pedidos se relacionam com os produtos e por que essas informações precisam permanecer disponíveis mesmo após alterações no cardápio.
