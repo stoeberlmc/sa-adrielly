@@ -1,79 +1,100 @@
-# Devolutiva formativa — B4 da SA
 
-**Estudante:** Adrielly Vitória Bernardo Stoeberl  
-**Turma:** Rio Negrinho — Manhã  
-**Unidade Curricular:** Programação de Aplicativos  
-**Projeto:** FoodExpress — Sistema de Delivery  
-**Atividade:** Implementação de banco de dados e operações CRUD  
-**Referência da revisão:** 02/12/2026  
-**Arquivos analisados:** `codigo/app.py`, `interface/index.html` e `banco_de_dados/`
+# Devolutiva – Atividade 04 | Produto Final
 
-## O que você já conseguiu desenvolver
+**Aluna:** Adrielly Vitória Bernardo Stoeberl  
+**Projeto:** FoodExpress – Delivery de Comida  
+**Colega responsável pela avaliação em dupla:** Matheus Henrique Brey
 
-Adrielly, o FoodExpress já apresentava operações de banco de dados antes desta etapa. Na revisão do código de terminal, encontrei quatro tabelas relacionadas em SQLite e um fluxo que permite cadastrar clientes, administrar o cardápio e registrar pedidos.
+## Evolução do projeto
 
-Os arquivos SQL vazios não significam que você deixou de realizar a atividade, pois os comandos estão implementados diretamente no Python.
+Adrielly, nesta etapa final do FoodExpress, foi possível identificar melhorias importantes principalmente na maneira como o sistema realiza as operações com o banco de dados.
 
-Pontos positivos identificados:
+A revisão realizada pelo Matheus identificou um problema relevante relacionado à integridade referencial. Na versão atual, essa questão foi tratada com a ativação das chaves estrangeiras do SQLite e a implementação de verificações antes da exclusão dos produtos.
 
-- As tabelas `clientes`, `produtos`, `pedidos` e `itens_pedido` separam corretamente as informações do negócio.
-- O cadastro de produtos utiliza `INSERT`, a listagem utiliza `SELECT`, e existem comandos `UPDATE` e `DELETE` por identificador.
-- O pedido recupera os preços do banco e registra os itens associados ao pedido.
-- Os parâmetros `?` evitam concatenar diretamente os valores informados pelo usuário ao SQL.
+Essa correção é importante porque, em um sistema de delivery, excluir um produto que já pertence a um pedido pode comprometer o histórico das vendas realizadas.
 
-## Comparação com a devolutiva anterior
+Também houve melhorias no gerenciamento das conexões, nas validações das informações e na organização das operações.
 
-### 1. Persistência dos registros — ATENDIDO
+## Pontos positivos
 
-O SQLite já está presente no código publicado em 19/11. O CRUD de produtos demonstra as quatro operações solicitadas.
+- Implementação de quatro tabelas relacionadas no SQLite.
+- Utilização de chaves primárias e estrangeiras.
+- Integração efetiva entre a interface Tkinter e o banco de dados.
+- Implementação das operações CRUD de produtos e clientes na interface gráfica.
+- Utilização de consultas SQL parametrizadas.
+- Tratamento de exceções e fechamento adequado das conexões.
+- Utilização de transações para registrar pedidos e seus respectivos itens.
+- Proteção contra a exclusão de produtos vinculados a pedidos.
+- Implementação de indicadores no painel inicial.
+- Possibilidade de atualizar a situação dos pedidos.
+- Aproveitamento das sugestões apresentadas durante a avaliação em dupla.
 
-### 2. Separação entre interface e lógica — A DEMONSTRAR
+## Pontos que precisam ser aprimorados
 
-Na devolutiva anterior, a interface Tkinter e o terminal possuíam operações semelhantes.
+### Organização dos arquivos
 
-Mostre que ambas utilizam a mesma base e as mesmas funções, em vez de manter duas implementações independentes.
+Um ponto que precisa ser corrigido é a localização do código da interface gráfica.
 
-## O que precisa ser corrigido
+O arquivo interface/index.html contém código Python desenvolvido com Tkinter, e não código HTML.
 
-### 3. Preservar os pedidos quando um produto for excluído
+Recomenda-se alterar sua extensão para .py e reorganizar a estrutura do projeto, identificando claramente qual arquivo deve ser executado para iniciar a aplicação gráfica.
 
-O cardápio permite excluir produtos. Um produto que já foi vendido não deve comprometer o histórico do pedido.
+Também seria interessante separar as operações do banco de dados da construção das telas, evitando a concentração de muitas responsabilidades em um único arquivo.
 
-**Como melhorar:** testar a relação entre produto e item de pedido. Utilize a inativação do produto ou uma restrição de exclusão, conforme o modelo escolhido.
+### Testes unitários
 
-### 4. Organizar a criação das tabelas
+Não foram identificados testes unitários no repositório.
 
-Os scripts `estrutura.sql` e `crud.sql` permanecem vazios, embora o Python contenha os comandos.
+Considerando as funcionalidades já desenvolvidas, seria possível implementar testes para verificar:
 
-**Como melhorar:** manter a criação automática no Python, mas documentar o esquema e disponibilizar exemplos de SQL nos arquivos previstos, sem duplicar regras.
+- Cadastro de clientes e produtos.
+- Rejeição de preços e quantidades inválidas.
+- Atualização de produtos.
+- Exclusão de produtos sem vínculos.
+- Bloqueio da exclusão de produtos associados a pedidos.
+- Cálculo do valor total dos pedidos.
+- Registro dos pedidos e seus respectivos itens.
+- Atualização da situação dos pedidos.
 
-### 5. Reaproveitar as funções na interface gráfica
+Além da implementação, é necessário executar os testes e documentar os resultados obtidos.
 
-A avaliação anterior identificou código Tkinter em um arquivo com extensão HTML.
+### Banco de dados
 
-**Como melhorar:** renomear o arquivo, caso ainda necessário, e fazer os botões chamarem as funções de acesso aos dados. Não é necessário abandonar o Tkinter.
+A implementação do SQLite dentro do Python é válida e atende à necessidade de persistência das informações.
 
-## Testes recomendados
+Entretanto, os arquivos estrutura.sql e crud.sql permanecem vazios.
 
-| Teste | Resultado esperado |
-|---|---|
-| Cadastrar um produto e alterar seu preço | A listagem apresenta o preço atualizado |
-| Registrar um pedido e reiniciar o programa | O pedido e seus itens permanecem disponíveis |
-| Excluir um produto já vendido | O histórico é preservado ou a exclusão é impedida |
-| Abrir o terminal e a interface gráfica | Ambos apresentam os mesmos registros, caso sejam mantidos |
+Recomenda-se utilizá-los para documentar a criação das tabelas e os comandos SQL correspondentes às operações realizadas pelo aplicativo.
 
-## Prioridades para a próxima versão
+Outro ponto de melhoria é a utilização de valores monetários com float. Para sistemas que trabalham com pagamentos e vendas, é importante considerar alternativas que evitem problemas de precisão nos cálculos.
 
-- [ ] Demonstrar o CRUD de produtos.
-- [ ] Conferir a integridade dos pedidos.
-- [ ] Documentar o banco de dados.
-- [ ] Unificar as regras utilizadas pelas interfaces.
-- [ ] Atualizar as instruções de execução no README.
+### Documentação
 
-## Mensagem final
+O README apresenta o objetivo do FoodExpress e suas funcionalidades principais, mas ainda precisa explicar:
 
-Adrielly, seu próximo desafio é deixar as duas formas de utilização do FoodExpress coerentes.
+- Como executar o aplicativo.
+- Qual arquivo inicia a interface gráfica.
+- Como o banco de dados é criado.
+- Qual versão do Python é necessária.
+- Como as tabelas se relacionam.
+- Como executar os testes.
 
-O banco já representa bem as necessidades do negócio. Concentre-se em preservar os dados e demonstrar que a interface e o Python trabalham juntos.
+Essas informações permitirão que outra pessoa consiga utilizar e compreender o projeto sem depender exclusivamente da explicação da desenvolvedora.
 
-Procure compreender principalmente como os pedidos se relacionam com os produtos e por que essas informações precisam permanecer disponíveis mesmo após alterações no cardápio.
+## Avaliação em dupla
+
+A revisão realizada pelo Matheus contribuiu para identificar problemas importantes na estrutura do FoodExpress.
+
+A correção da integridade referencial e a melhoria no gerenciamento das conexões demonstram que parte das sugestões foi compreendida e aplicada.
+
+Algumas recomendações ainda permanecem pendentes, como a implementação de filtros, a revisão dos valores monetários e a ampliação da consulta detalhada dos pedidos na interface gráfica.
+
+## Considerações finais
+
+O FoodExpress apresenta uma proposta coerente com o gerenciamento de um serviço de delivery e possui uma interface gráfica integrada ao banco de dados.
+
+A evolução mais significativa está na preocupação com a integridade das informações e na correção de problemas que poderiam comprometer os registros de clientes, produtos e pedidos.
+
+Para as próximas etapas, é importante concentrar os esforços na organização da estrutura do projeto, na documentação e, principalmente, na implementação de testes automatizados.
+
+Um aplicativo de qualidade não deve apenas apresentar funcionalidades, mas também demonstrar, por meio de testes e evidências, que essas funcionalidades trabalham corretamente em diferentes situações.
